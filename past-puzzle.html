@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Past Puzzle — Guess the Year</title>
+<style>
+:root {
+  --hit:    #538d4e;   /* ■ correct digit, correct position */
+  --near:   #c9a84c;   /* ■ right digit, wrong position    */
+  --miss:   #9b2335;   /* ■ digit not in year              */
+  --bg:     #f5f5f3;
+  --card:   #ffffff;
+  --border: #d3d6da;
+  --text:   #1a1a1b;
+  --muted:  #6b7280;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ── Header ── */
+header {
+  width: 100%;
+  max-width: 520px;
+  padding: 14px 20px;
+  border-bottom: 1px solid #e5e7eb;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+h1 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#pnum {
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* ── Legend ── */
+.legend {
+  font-size: 0.72rem;
+  color: var(--muted);
+  display: flex;
+  gap: 14px;
+  margin: 8px 0 4px;
+}
+.legend span { display: flex; align-items: center; gap: 4px; }
+.pip {
+  display: inline-block;
+  width: 12px; height: 12px;
+  border-radius: 2px;
+}
+
+/* ── Grid ── */
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+}
+.row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.cells { display: flex; gap: 6px; }
+
+.cell {
+  width: 60px;
+  height: 60px;
+  border: 2px solid var(--border);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.75rem;
+  font-weight: 800;
+  background: white;
+  transition: border-color 0.1s;
+  user-select: none;
+}
+.cell.cur { border-color: #888; }
+.cell.has { border-color: #333; }
+.cell.hit  { background: var(--hit);  border-color: var(--hit);  color: white; }
+.cell.near { background: var(--near); border-color: var(--near); color: white; }
+.cell.miss { background: var(--miss); border-color: var(--miss); color: white; }
+
+@keyframes shake {
+  0%,100% { transform: translateX(0); }
+  20%     { transform: translateX(-7px); }
+  40%     { transform: translateX(7px); }
+  60%     { transform: translateX(-4px); }
+  80%     { transform: translateX(4px); }
+}
+.shake { animation: shake 0.38s ease; }
+
+/* ── Clue carousel ── */
+.clue-wrap {
+  max-width: 460px;
+  width: calc(100% - 40px);
+  margin: 6px 0 14px;
+}
+
+.clue-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.nav-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #d1d5db;
+  background: white;
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s;
+  user-select: none;
+}
+.nav-btn:not([disabled]):hover { border-color: #9ca3af; }
+.nav-btn[disabled] { opacity: 0.3; cursor: default; }
+
+.dots {
+  display: flex;
+  gap: 6px;
+}
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e5e7eb;
+  transition: background 0.2s;
+}
+.dot.shown  { background: #9ca3af; }
+.dot.active { background: var(--text); transform: scale(1.2); }
+
+.clue-box {
+  background: var(--card);
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 18px 20px;
+  line-height: 1.65;
+  font-size: 0.93rem;
+  text-align: center;
+  min-height: 88px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.clue-label {
+  text-align: center;
+  font-size: 0.68rem;
+  color: var(--muted);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-top: 7px;
+}
+
+/* ── Keyboard ── */
+.keyboard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 24px;
+}
+.key-row { display: flex; gap: 8px; }
+
+.key {
+  width: 56px;
+  height: 54px;
+  border-radius: 8px;
+  border: none;
+  background: #d1d5db;
+  color: var(--text);
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: filter 0.1s, transform 0.08s;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.key:active  { filter: brightness(0.84); transform: scale(0.95); }
+.key.del { background: #9ca3af; color: white; font-size: 1rem; }
+.key.go  { background: var(--hit); color: white; font-size: 1.1rem; }
+
+/* ── Result overlay ── */
+.overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.overlay.open { display: flex; }
+
+.result-box {
+  background: white;
+  border-radius: 16px;
+  padding: 28px 32px;
+  text-align: center;
+  max-width: 400px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: popIn 0.22s ease;
+}
+@keyframes popIn {
+  from { transform: scale(0.86); opacity: 0; }
+  to   { transform: scale(1);    opacity: 1; }
+}
+
+.r-title { font-size: 1.3rem; font-weight: 800; }
+.r-year  {
+  font-size: 3.5rem;
+  font-weight: 900;
+  color: var(--hit);
+  line-height: 1.1;
+  margin: 8px 0 4px;
+}
+.r-sub { font-size: 0.8rem; color: var(--muted); margin-bottom: 14px; }
+
+.r-clues { text-align: left; border-top: 1px solid #f3f4f6; }
+.r-clue {
+  padding: 10px 0;
+  border-bottom: 1px solid #f3f4f6;
+  font-size: 0.8rem;
+  color: #374151;
+  line-height: 1.5;
+}
+.r-clue-num {
+  display: block;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.btn {
+  margin-top: 18px;
+  background: var(--hit);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 28px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.03em;
+}
+.btn:hover { filter: brightness(0.9); }
+
+@media (max-width: 400px) {
+  .cell { width: 52px; height: 52px; font-size: 1.5rem; }
+  .key  { width: 48px; height: 46px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Past Puzzle</h1>
+  <span id="pnum"></span>
+</header>
+
+<div class="legend">
+  <span><span class="pip" style="background:var(--hit)"></span> right digit &amp; position</span>
+  <span><span class="pip" style="background:var(--near)"></span> right digit, wrong position</span>
+  <span><span class="pip" style="background:var(--miss)"></span> not in year</span>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="clue-wrap">
+  <div class="clue-nav">
+    <button class="nav-btn" id="btnPrev" disabled title="Previous clue">◄</button>
+    <div class="dots" id="dots"></div>
+    <button class="nav-btn" id="btnNext" disabled title="Next clue">►</button>
+  </div>
+  <div class="clue-box"   id="clueText"></div>
+  <div class="clue-label" id="clueLabel"></div>
+</div>
+
+<div class="keyboard">
+  <div class="key-row">
+    <button class="key" data-k="1">1</button>
+    <button class="key" data-k="2">2</button>
+    <button class="key" data-k="3">3</button>
+    <button class="key" data-k="4">4</button>
+    <button class="key" data-k="5">5</button>
+  </div>
+  <div class="key-row">
+    <button class="key" data-k="6">6</button>
+    <button class="key" data-k="7">7</button>
+    <button class="key" data-k="8">8</button>
+    <button class="key" data-k="9">9</button>
+    <button class="key" data-k="0">0</button>
+  </div>
+  <div class="key-row">
+    <button class="key del" data-k="Backspace">⌫</button>
+    <button class="key go"  data-k="Enter">✓</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="result-box">
+    <div class="r-title" id="rTitle"></div>
+    <div class="r-year"  id="rYear"></div>
+    <div class="r-sub"   id="rSub"></div>
+    <div class="r-clues" id="rClues"></div>
+    <button class="btn"  id="btnAnother">▶ Play Another</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     RÄTSEL BEARBEITEN — alles in dieser einen HTML-Datei
+     year  : gesuchte Jahreszahl (Zahl, kein String)
+     hints : 4 Texte, schwerster zuerst (hints[0]), leichtester zuletzt (hints[3])
+     ═══════════════════════════════════════════════════════════ -->
+<script>
+const PUZZLES = [
+
+  {
+    year: 1911,
+    hints: [
+      "Im Streit um Marokko schickt das Deutsche Reich das Kanonenboot „Panther“ nach Agadir. Der „Panthersprung“ löst eine internationale Krise aus.",
+      "Marie Curie erhält ihren zweiten Nobelpreis, diesmal für Chemie.",
+      "Aus dem Louvre in Paris wird die Mona Lisa gestohlen. Sie taucht erst gut zwei Jahre später in Florenz wieder auf.",
+      "Der Norweger Roald Amundsen erreicht als erster Mensch den Südpol, gut einen Monat vor Robert Falcon Scott."
+    ]
+  },
+
+  {
+    year: 1914,
+    hints: [
+      "Henry Ford kündigt für seine Arbeiter den „fünf-Dollar-Tag“ an und verdoppelt damit ungefähr deren Lohn.",
+      "Der Panamakanal wird für den Schiffsverkehr eröffnet.",
+      "An der Westfront legen deutsche und britische Soldaten an den Feiertagen spontan die Waffen nieder: der „Weihnachtsfrieden“.",
+      "In Sarajevo werden der österreichische Thronfolger Franz Ferdinand und seine Frau erschossen. Wenige Wochen später beginnt der Erste Weltkrieg."
+    ]
+  },
+
+  {
+    year: 1925,
+    hints: [
+      "Auf der Leipziger Frühjahrsmesse wird die Leica I vorgestellt. Die handliche Kleinbildkamera verändert die Fotografie für immer.",
+      "In Tennessee steht der Lehrer John T. Scopes vor Gericht, weil er die Evolutionstheorie unterrichtet hat („Affenprozess“).",
+      "F. Scott Fitzgerald veröffentlicht seinen Roman „Der große Gatsby“.",
+      "Nach dem Tod von Friedrich Ebert wird Paul von Hindenburg zum Reichspräsidenten gewählt."
+    ]
+  },
+
+  {
+    year: 1926,
+    hints: [
+      "Robert Goddard startet in Massachusetts die erste Rakete mit Flüssigtreibstoff.",
+      "Aus der Fusion von Deutscher Aero Lloyd und Junkers Luftverkehr entsteht in Berlin die Deutsche Luft Hansa mit dem Kranich als Logo.",
+      "Deutschland wird in den Völkerbund aufgenommen.",
+      "In London wird Prinzessin Elizabeth geboren, die spätere Königin Elizabeth II."
+    ]
+  },
+
+  {
+    year: 1936,
+    hints: [
+      "Die BBC startet im Londoner Alexandra Palace den weltweit ersten regelmäßigen hochauflösenden Fernsehdienst.",
+      "Ein Militärputsch gegen die Republik löst in Spanien einen Bürgerkrieg aus.",
+      "Der britische König Edward VIII. dankt ab, um die geschiedene Amerikanerin Wallis Simpson heiraten zu können.",
+      "Jesse Owens gewinnt bei den Olympischen Sommerspielen in Berlin vier Goldmedaillen."
+    ]
+  },
+
+  {
+    year: 1946,
+    hints: [
+      "In den USA wird ENIAC öffentlich vorgestellt, einer der ersten elektronischen Universalrechner.",
+      "Winston Churchill spricht in Fulton (Missouri) vom „Eisernen Vorhang“, der sich quer durch Europa gesenkt habe.",
+      "In Paris präsentiert Louis Réard einen gewagten Zweiteiler und benennt ihn nach einem Atoll im Pazifik: den Bikini.",
+      "Im Nürnberger Prozess gegen die Hauptkriegsverbrecher werden die Urteile verkündet."
+    ]
+  },
+
+  {
+    year: 1951,
+    hints: [
+      "J. D. Salinger veröffentlicht den Roman „Der Fänger im Roggen“.",
+      "Sechs Staaten, darunter die Bundesrepublik und Frankreich, unterzeichnen in Paris den Vertrag über die Montanunion (EGKS).",
+      "In Karlsruhe nimmt das Bundesverfassungsgericht seine Arbeit auf.",
+      "In West-Berlin finden die ersten Internationalen Filmfestspiele statt, eröffnet mit Hitchcocks „Rebecca“: die erste Berlinale."
+    ]
+  },
+
+  {
+    year: 1976,
+    hints: [
+      "Die Raumsonde Viking 1 landet als erste US-Sonde erfolgreich auf dem Mars.",
+      "Steve Jobs, Steve Wozniak und Ronald Wayne gründen in Kalifornien die Firma Apple.",
+      "Nach einem Konzert in Köln bürgert die DDR den Liedermacher Wolf Biermann aus.",
+      "Die 14-jährige Nadia Comăneci turnt bei den Olympischen Spielen in Montreal als Erste die perfekte 10,0."
+    ]
+  },
+
+  {
+    year: 1978,
+    hints: [
+      "In Italien entführen die Roten Brigaden den früheren Ministerpräsidenten Aldo Moro und ermorden ihn nach 55 Tagen Geiselhaft.",
+      "In England kommt Louise Brown zur Welt, das erste „Retortenbaby“ der Welt.",
+      "Sigmund Jähn fliegt als erster Deutscher ins All.",
+      "Im „Drei-Päpste-Jahr“ wird mit Karol Wojtyła erstmals ein Pole zum Papst gewählt: Johannes Paul II."
+    ]
+  }
+
+];
+</script>
+<script>
+// ── Constants ──
+const ROWS   = 4;
+const DIGITS = 4;
+
+// ── State ──
+let puzzle   = null;
+let pIdx     = 0;
+let row      = 0;         // current guess row (0-3)
+let input    = [];        // digits being typed
+let revealed = 1;         // how many clues are unlocked (1-4)
+let viewing  = 0;         // which clue is currently displayed (0-indexed)
+let over     = false;
+const usedSet = new Set();
+
+function dailyIdx() {
+  const days = Math.floor((Date.now() - new Date('2024-01-01')) / 86400000);
+  return days % PUZZLES.length;
+}
+
+function loadPuzzle(idx) {
+  pIdx    = idx;
+  puzzle  = PUZZLES[idx];
+  row     = 0;
+  input   = [];
+  revealed = 1;
+  viewing  = 0;
+  over     = false;
+  document.getElementById('pnum').textContent = `Puzzle ${idx + 1} of ${PUZZLES.length}`;
+  buildGrid();
+  renderClue();
+}
+
+// ── Grid ──
+function buildGrid() {
+  const g = document.getElementById('grid');
+  g.innerHTML = '';
+  for (let r = 0; r < ROWS; r++) {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'row';
+
+    const cells = document.createElement('div');
+    cells.className = 'cells';
+    for (let c = 0; c < DIGITS; c++) {
+      const cell = document.createElement('div');
+      cell.id = `c-${r}-${c}`;
+      cell.className = 'cell' + (r === 0 ? ' cur' : '');
+      cells.appendChild(cell);
+    }
+    rowEl.appendChild(cells);
+
+    g.appendChild(rowEl);
+  }
+}
+
+function paintInput() {
+  for (let c = 0; c < DIGITS; c++) {
+    const cell = document.getElementById(`c-${row}-${c}`);
+    if (!cell) return;
+    cell.textContent = input[c] ?? '';
+    cell.className   = 'cell cur' + (input[c] !== undefined ? ' has' : '');
+  }
+}
+
+// ── Clue carousel ──
+function renderClue() {
+  const hints = puzzle.hints;
+  document.getElementById('clueText').textContent  = hints[viewing] ?? '';
+  document.getElementById('clueLabel').textContent =
+    `Clue ${viewing + 1} · ${revealed} of ${hints.length} unlocked`;
+
+  const dotsEl = document.getElementById('dots');
+  dotsEl.innerHTML = '';
+  for (let i = 0; i < hints.length; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' +
+      (i < revealed  ? ' shown'  : '') +
+      (i === viewing ? ' active' : '');
+    dotsEl.appendChild(d);
+  }
+
+  document.getElementById('btnPrev').disabled = viewing === 0;
+  document.getElementById('btnNext').disabled = viewing >= revealed - 1;
+}
+
+document.getElementById('btnPrev').addEventListener('click', () => {
+  if (viewing > 0) { viewing--; renderClue(); }
+});
+document.getElementById('btnNext').addEventListener('click', () => {
+  if (viewing < revealed - 1) { viewing++; renderClue(); }
+});
+
+// ── Wordle scoring: hit (green) / near (yellow) / miss (red) ──
+function score(guessStr, targetStr) {
+  const result = Array(DIGITS).fill('miss');
+  const pool   = targetStr.split('');
+
+  // Pass 1: exact matches
+  for (let i = 0; i < DIGITS; i++) {
+    if (guessStr[i] === pool[i]) {
+      result[i] = 'hit';
+      pool[i]   = null;
+    }
+  }
+  // Pass 2: present but wrong position
+  for (let i = 0; i < DIGITS; i++) {
+    if (result[i] === 'hit') continue;
+    const idx = pool.indexOf(guessStr[i]);
+    if (idx !== -1) {
+      result[i] = 'near';
+      pool[idx] = null;
+    }
+  }
+  return result;
+}
+
+// ── Two-phase flip: scales down (white), swaps color at midpoint, scales up ──
+function revealCell(r, c, cls, delay) {
+  setTimeout(() => {
+    const cell = document.getElementById(`c-${r}-${c}`);
+    // Phase 1 — scale down, keeping the typed look
+    cell.style.transition = 'transform 0.175s ease-in';
+    cell.style.transform  = 'scaleY(0)';
+    setTimeout(() => {
+      // Phase 2 — apply color class and scale back up
+      cell.className = `cell ${cls}`;
+      cell.style.transition = 'transform 0.175s ease-out';
+      cell.style.transform  = 'scaleY(1)';
+      setTimeout(() => {
+        cell.style.transition = '';
+        cell.style.transform  = '';
+      }, 175);
+    }, 175);
+  }, delay);
+}
+
+// ── Submit ──
+function submit() {
+  if (input.length !== DIGITS) return;
+
+  const guessYear = parseInt(input.join(''));
+
+  // Block future years
+  if (guessYear > new Date().getFullYear()) {
+    const cells = document.querySelector(`#grid .row:nth-child(${row + 1}) .cells`);
+    if (cells) {
+      cells.classList.add('shake');
+      cells.addEventListener('animationend', () => cells.classList.remove('shake'), { once: true });
+    }
+    const lbl = document.getElementById('clueLabel');
+    const saved = lbl.textContent;
+    lbl.textContent = '⚠ No future years!';
+    lbl.style.color = 'var(--miss)';
+    setTimeout(() => { lbl.textContent = saved; lbl.style.color = ''; }, 1500);
+    return;
+  }
+
+  const guessStr  = input.join('');
+  const targetStr = String(puzzle.year).padStart(4, '0');
+  const result    = score(guessStr, targetStr);
+  const won       = result.every(r => r === 'hit');
+  const rowIdx    = row;   // snapshot before we increment
+
+  // Flip-reveal each cell with staggered delay
+  result.forEach((cls, c) => revealCell(rowIdx, c, cls, c * 90));
+
+  row++;
+  input = [];
+
+  if (won) {
+    over = true;
+    setTimeout(() => showResult(true, row - 1), DIGITS * 90 + 750);
+    return;
+  }
+  if (row >= ROWS) {
+    over = true;
+    setTimeout(() => showResult(false), DIGITS * 90 + 750);
+    return;
+  }
+
+  // Reveal next clue, then activate next row
+  setTimeout(() => {
+    if (revealed < puzzle.hints.length) {
+      revealed++;
+      viewing = revealed - 1;
+      renderClue();
+    }
+    for (let c = 0; c < DIGITS; c++) {
+      const cell = document.getElementById(`c-${row}-${c}`);
+      if (cell) cell.className = 'cell cur';
+    }
+  }, DIGITS * 90 + 350);
+}
+
+// ── Result overlay ──
+function showResult(won, guesses) {
+  const titles = ['🏆 Perfect!', '⭐ Brilliant!', '✓ Well done!', '✓ Got it!'];
+  document.getElementById('rTitle').textContent = won ? titles[(guesses ?? 1) - 1] : 'Not this time!';
+  document.getElementById('rYear').textContent  = puzzle.year;
+  document.getElementById('rSub').textContent   = won
+    ? `Solved in ${guesses} guess${guesses !== 1 ? 'es' : ''} · ${revealed} clue${revealed !== 1 ? 's' : ''} used`
+    : 'Better luck next time! All 4 clues:';
+
+  const cluesEl = document.getElementById('rClues');
+  cluesEl.innerHTML = puzzle.hints.map((h, i) =>
+    `<div class="r-clue"><span class="r-clue-num">Clue ${i + 1}</span>${h}</div>`
+  ).join('');
+
+  document.getElementById('overlay').classList.add('open');
+}
+
+// ── Key input ──
+function handleKey(k) {
+  if (over) return;
+  if (k === 'Backspace') {
+    if (input.length > 0) { input.pop(); paintInput(); }
+    return;
+  }
+  if (k === 'Enter') {
+    submit();
+    return;
+  }
+  if (/^[0-9]$/.test(k) && input.length < DIGITS) {
+    input.push(k);
+    paintInput();
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (!['Tab', 'F5', 'F12'].includes(e.key)) e.preventDefault();
+  handleKey(e.key);
+});
+document.querySelectorAll('.key').forEach(b =>
+  b.addEventListener('click', () => handleKey(b.dataset.k))
+);
+
+// ── Play another ──
+document.getElementById('btnAnother').addEventListener('click', () => {
+  let pool = PUZZLES.map((_, i) => i).filter(i => !usedSet.has(i));
+  if (!pool.length) { usedSet.clear(); pool = PUZZLES.map((_, i) => i); }
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  usedSet.add(pick);
+  document.getElementById('overlay').classList.remove('open');
+  loadPuzzle(pick);
+});
+
+// ── Boot ──
+const start = dailyIdx();
+usedSet.add(start);
+loadPuzzle(start);
+</script>
+</body>
+</html>
