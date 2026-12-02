@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Past Puzzle — Host-Ansicht</title>
+<style>
+:root {
+  --bg:    #0f172a;
+  --card:  #1e293b;
+  --line:  #334155;
+  --text:  #f1f5f9;
+  --muted: #94a3b8;
+  --hit:   #15803d;
+  --miss:  #9b1c1c;
+  --cur:   #1d4ed8;
+  --gold:  #ca8a04;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 24px 28px 40px;
+}
+
+/* ── Header ── */
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+h1 {
+  font-size: 1.6rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#statusBar {
+  font-size: 1rem;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: right;
+  line-height: 1.6;
+}
+#statusBar .hi { color: var(--text); }
+
+/* ── Controls ── */
+.controls {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.btn {
+  padding: 10px 22px;
+  border-radius: 8px;
+  border: none;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.03em;
+  transition: filter 0.1s, opacity 0.1s;
+}
+.btn:hover:not(:disabled) { filter: brightness(1.15); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-green  { background: var(--hit);  color: white; }
+.btn-blue   { background: var(--cur);  color: white; }
+.btn-red    { background: var(--miss); color: white; }
+
+/* ── Table ── */
+.tbl-wrap {
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 480px;
+  font-size: 0.9rem;
+}
+thead th {
+  background: var(--card);
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 10px 14px;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+thead th:first-child { text-align: left; }
+thead th.cur-col { color: white; background: #1e3a6e; }
+
+tbody tr {
+  border-bottom: 1px solid var(--line);
+  transition: background 0.15s;
+}
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: rgba(255,255,255,0.03); }
+
+td {
+  padding: 11px 14px;
+  text-align: center;
+  vertical-align: middle;
+}
+td:first-child {
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+.rank-cell {
+  color: var(--muted);
+  font-size: 0.85rem;
+  min-width: 36px;
+}
+
+.pts-green {
+  background: rgba(21,128,61,0.35);
+  color: #86efac;
+  font-weight: 800;
+  border-radius: 6px;
+}
+.pts-red {
+  background: rgba(155,28,28,0.3);
+  color: #fca5a5;
+  font-weight: 700;
+}
+.pts-none {
+  color: #475569;
+  font-size: 0.8rem;
+}
+.pts-total {
+  font-weight: 900;
+  font-size: 1.05rem;
+  color: #fbbf24;
+}
+.pts-total-cell {
+  border-left: 1px solid var(--line);
+}
+
+/* ── Empty state ── */
+.empty {
+  text-align: center;
+  padding: 48px 24px;
+  color: var(--muted);
+}
+.empty-title { font-size: 1.5rem; font-weight: 800; margin-bottom: 8px; }
+.empty-sub   { font-size: 0.85rem; }
+
+/* ── Pulse indicator ── */
+.pulse-dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  animation: pulse 2s infinite;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.3; }
+}
+
+/* ── Progress bar ── */
+.progress-wrap { background: var(--line); border-radius: 4px; height: 6px; margin: 16px 0 24px; overflow: hidden; }
+.progress-bar  { height: 100%; background: var(--cur); border-radius: 4px; transition: width 0.4s; }
+
+/* ── Footer ── */
+.footer-info {
+  margin-top: 20px;
+  font-size: 0.72rem;
+  color: #475569;
+}
+
+/* ── Final banner ── */
+.final-banner {
+  background: linear-gradient(135deg, #1a2a1a, #0f1f2a);
+  border: 1px solid #22c55e;
+  border-radius: 12px;
+  padding: 18px 24px;
+  margin-bottom: 20px;
+  text-align: center;
+}
+.final-banner h2 { font-size: 1.4rem; font-weight: 900; color: #4ade80; margin-bottom: 4px; }
+.final-banner p  { color: var(--muted); font-size: 0.85rem; }
+
+/* ── Confirm overlay ── */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.6); z-index: 100;
+  align-items: center; justify-content: center; padding: 20px;
+}
+.modal-overlay.open { display: flex; }
+.modal-box {
+  background: #1e293b; border: 1px solid var(--line);
+  border-radius: 14px; padding: 28px 32px; max-width: 400px; width: 100%;
+  text-align: center;
+}
+.modal-box h3  { font-size: 1.1rem; margin-bottom: 10px; }
+.modal-box p   { font-size: 0.85rem; color: var(--muted); margin-bottom: 20px; }
+.modal-actions { display: flex; gap: 10px; justify-content: center; }
+</style>
+</head>
+<body>
+
+<!-- ── Password gate (covers everything until correct password entered) ── -->
+<div id="pwGate" style="position:fixed;inset:0;background:#0f172a;z-index:9999;display:flex;align-items:center;justify-content:center;">
+  <div style="background:#1e293b;border:1px solid #334155;border-radius:14px;padding:32px 28px;text-align:center;max-width:300px;width:100%;">
+    <div style="font-size:1.5rem;font-weight:900;color:#f1f5f9;margin-bottom:6px;">🔒 Host-Zugang</div>
+    <div style="color:#94a3b8;font-size:0.82rem;margin-bottom:18px;">Passwort eingeben</div>
+    <input id="pwIn" type="password" placeholder="••••••••"
+      style="width:100%;padding:10px 14px;border:2px solid #334155;border-radius:8px;background:#0f172a;color:#f1f5f9;font-size:1rem;outline:none;margin-bottom:10px;font-family:inherit;">
+    <div id="pwErr" style="color:#fca5a5;font-size:0.78rem;min-height:1.2em;margin-bottom:10px;"></div>
+    <button id="pwBtn" style="width:100%;padding:11px;background:#1d4ed8;color:white;border:none;border-radius:8px;font-size:0.95rem;font-weight:700;cursor:pointer;letter-spacing:0.03em;">Bestätigen</button>
+  </div>
+</div>
+
+<div id="finalBanner" class="final-banner" style="display:none">
+  <h2>🏆 Spiel beendet!</h2>
+  <p>Endstand — alle Runden gespielt.</p>
+</div>
+
+<header>
+  <h1>🎯 Past Puzzle — Host</h1>
+  <div id="statusBar">Verbinde …</div>
+</header>
+
+<div class="controls">
+  <button class="btn btn-green" id="btnNext">▶ Nächste Runde</button>
+  <button class="btn btn-red"   id="btnEnd">🏁 Spiel beenden</button>
+  <button class="btn btn-blue"  id="btnReset">↺ Neues Spiel</button>
+</div>
+
+<div class="progress-wrap"><div class="progress-bar" id="progBar" style="width:0%"></div></div>
+
+<div class="tbl-wrap" id="tblWrap"></div>
+
+<div class="footer-info">
+  <span class="pulse-dot"></span>Automatische Aktualisierung alle 2 Sekunden
+</div>
+
+<!-- Confirm reset -->
+<div class="modal-overlay" id="modalReset">
+  <div class="modal-box">
+    <h3>Neues Spiel starten?</h3>
+    <p>Alle Ergebnisse und Spielergebnisse werden unwiderruflich gelöscht.</p>
+    <div class="modal-actions">
+      <button class="btn btn-blue" id="confirmReset">Ja, löschen</button>
+      <button class="btn" style="background:#334155;color:#f1f5f9" id="cancelReset">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
+<script src="/puzzles.js"></script>
+<script>
+// ── Password gate ──────────────────────────────────────────────
+(function() {
+  const gate = document.getElementById('pwGate');
+  if (sessionStorage.getItem('host_ok') === '1') { gate.style.display = 'none'; return; }
+  document.getElementById('pwIn').focus();
+  function tryPw() {
+    if (document.getElementById('pwIn').value === '23012510') {
+      sessionStorage.setItem('host_ok', '1');
+      gate.style.display = 'none';
+    } else {
+      document.getElementById('pwErr').textContent = 'Falsches Passwort.';
+      document.getElementById('pwIn').select();
+    }
+  }
+  document.getElementById('pwBtn').addEventListener('click', tryPw);
+  document.getElementById('pwIn').addEventListener('keydown', e => { if (e.key === 'Enter') tryPw(); });
+})();
+
+// ════════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════════
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function calcPts(correct, attempts) {
+  return correct ? Math.max(1, 5 - attempts) : 0;
+}
+
+// ════════════════════════════════════════════
+//  RENDER
+// ════════════════════════════════════════════
+let lastState = null;
+
+function render(s) {
+  lastState = s;
+  const { puzzleIdx, phase, n, results, puzzleOrder } = s;
+  const pOrder = puzzleOrder || [...Array(n).keys()];
+
+  // Collect all unique players (sorted by first appearance)
+  const playerOrder = [];
+  const seen = new Set();
+  for (const r of results) {
+    if (!seen.has(r.name)) { seen.add(r.name); playerOrder.push(r.name); }
+  }
+
+  // Build per-player stats
+  const stats = {};
+  for (const name of playerOrder) {
+    stats[name] = { name, pts: 0, correct: 0, rounds: {} };
+  }
+  for (const r of results) {
+    const p = stats[r.name];
+    p.pts    += calcPts(r.correct, r.attempts);
+    p.correct += r.correct ? 1 : 0;
+    p.rounds[r.puzzleIdx] = r;
+  }
+
+  // Sort by pts desc, then correct desc
+  const sorted = Object.values(stats).sort((a, b) => b.pts - a.pts || b.correct - a.correct);
+
+  // Status bar
+  const submittedCur = results.filter(r => r.puzzleIdx === puzzleIdx).length;
+  const totalPlayers = playerOrder.length;
+  const roundLabel   = phase === 'final' ? 'Spiel beendet' : `Runde ${puzzleIdx + 1} von ${n}`;
+  document.getElementById('statusBar').innerHTML =
+    `<span class="hi">${roundLabel}</span><br>` +
+    (phase !== 'final'
+      ? `${submittedCur} von ${totalPlayers || '?'} haben abgegeben` +
+        (submittedCur > 0 && submittedCur === totalPlayers ? ' — wechselt automatisch …' : '')
+      : `${totalPlayers} Spieler · Endstand`);
+
+  // Progress bar
+  document.getElementById('progBar').style.width =
+    phase === 'final' ? '100%' : `${((puzzleIdx + 1) / n) * 100}%`;
+
+  // Final banner
+  document.getElementById('finalBanner').style.display = phase === 'final' ? '' : 'none';
+
+  // Buttons
+  document.getElementById('btnNext').disabled  = phase === 'final';
+  document.getElementById('btnEnd').disabled   = phase === 'final';
+
+  // Table
+  const wrap = document.getElementById('tblWrap');
+  if (sorted.length === 0) {
+    wrap.innerHTML = `<div class="empty">
+      <div class="empty-title">Noch keine Spieler</div>
+      <div class="empty-sub">Spieler erscheinen hier, sobald sie ihre erste Runde abgeschlossen haben.</div>
+    </div>`;
+    return;
+  }
+
+  // Show columns up to current puzzleIdx + 1 (or all if final)
+  const colCount = phase === 'final' ? n : puzzleIdx + 1;
+
+  let head = '<thead><tr><th></th><th style="text-align:left">Spieler</th>';
+  for (let i = 0; i < colCount; i++) {
+    const isCur = i === puzzleIdx && phase !== 'final';
+    head += `<th class="${isCur ? 'cur-col' : ''}">${PUZZLES[pOrder[i]].year}</th>`;
+  }
+  head += '<th class="pts-total-cell" style="color:#fbbf24">Gesamt</th></tr></thead>';
+
+  const medals = ['🥇', '🥈', '🥉'];
+  let body = '<tbody>';
+  sorted.forEach((p, rank) => {
+    body += '<tr>';
+    body += `<td class="rank-cell">${medals[rank] ?? (rank + 1) + '.'}</td>`;
+    body += `<td>${esc(p.name)}</td>`;
+
+    for (let i = 0; i < colCount; i++) {
+      const r = p.rounds[i];
+      if (!r) {
+        const isCur = i === puzzleIdx && phase !== 'final';
+        body += `<td class="pts-none ${isCur ? '' : ''}" style="${isCur ? 'opacity:0.6' : ''}">—</td>`;
+      } else {
+        const pts = calcPts(r.correct, r.attempts);
+        const cls = r.correct ? 'pts-green' : 'pts-red';
+        const lbl = r.correct ? `+${pts}` : '0';
+        body += `<td class="${cls}" title="${r.correct ? '✓ ' + r.attempts + ' Versuch(e)' : '✗ Nicht getroffen'}">${lbl}</td>`;
+      }
+    }
+
+    body += `<td class="pts-total pts-total-cell">${p.pts}</td>`;
+    body += '</tr>';
+  });
+  body += '</tbody>';
+
+  wrap.innerHTML = `<table>${head}${body}</table>`;
+}
+
+// ════════════════════════════════════════════
+//  API
+// ════════════════════════════════════════════
+async function fetchState() {
+  const r = await fetch('/api/state');
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+async function apiPost(endpoint) {
+  const r = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+// ════════════════════════════════════════════
+//  POLL
+// ════════════════════════════════════════════
+async function poll() {
+  try {
+    const s = await fetchState();
+    render(s);
+  } catch(e) {
+    document.getElementById('statusBar').innerHTML = '⚠ Server nicht erreichbar';
+  }
+}
+poll();
+setInterval(poll, 2000);
+
+// ════════════════════════════════════════════
+//  BUTTONS
+// ════════════════════════════════════════════
+document.getElementById('btnNext').addEventListener('click', async () => {
+  document.getElementById('btnNext').disabled = true;
+  try { await apiPost('/api/next'); await poll(); } finally { document.getElementById('btnNext').disabled = false; }
+});
+
+document.getElementById('btnEnd').addEventListener('click', async () => {
+  if (!confirm('Spiel jetzt beenden und Endstand anzeigen?')) return;
+  // Advance until final
+  const s = await fetchState();
+  let cur = s.puzzleIdx;
+  const n = s.n;
+  while (cur < n - 1) {
+    await apiPost('/api/next');
+    cur++;
+  }
+  await apiPost('/api/next'); // sets phase=final
+  await poll();
+});
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  document.getElementById('modalReset').classList.add('open');
+});
+document.getElementById('cancelReset').addEventListener('click', () => {
+  document.getElementById('modalReset').classList.remove('open');
+});
+document.getElementById('confirmReset').addEventListener('click', async () => {
+  document.getElementById('modalReset').classList.remove('open');
+  await apiPost('/api/reset');
+  await poll();
+});
+</script>
+</body>
+</html>

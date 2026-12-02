@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Past Puzzle — Mitspielen</title>
+<style>
+:root {
+  --hit:    #538d4e;
+  --near:   #c9a84c;
+  --miss:   #9b2335;
+  --bg:     #f5f5f3;
+  --card:   #ffffff;
+  --border: #d3d6da;
+  --text:   #1a1a1b;
+  --muted:  #6b7280;
+  --blue:   #2563eb;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ── Screens ── */
+.screen {
+  display: none; width: 100%; max-width: 520px;
+  flex-direction: column; align-items: center;
+  padding: 16px 20px 32px;
+}
+.screen.on { display: flex; }
+
+/* ── Top bar ── */
+.topbar {
+  width: 100%; padding: 12px 0 8px; border-bottom: 1px solid #e5e7eb;
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;
+}
+.topbar h1 { font-size: 1.3rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.player-tag {
+  background: var(--blue); color: white;
+  padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 700;
+  max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sub-info { font-size: 0.7rem; color: var(--muted); font-weight: 600; margin-bottom: 4px; text-align: center; width: 100%; }
+
+/* ── Legend ── */
+.legend { font-size: 0.72rem; color: var(--muted); display: flex; gap: 14px; margin: 4px 0 2px; flex-wrap: wrap; }
+.legend span { display: flex; align-items: center; gap: 4px; }
+.pip { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+
+/* ── Grid ── */
+.grid { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.row  { display: flex; gap: 6px; }
+.cell {
+  width: 60px; height: 60px; border: 2px solid var(--border); border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.75rem; font-weight: 800; background: white;
+  transition: border-color 0.1s; user-select: none;
+}
+.cell.cur  { border-color: #888; }
+.cell.has  { border-color: #333; }
+.cell.hit  { background: var(--hit);  border-color: var(--hit);  color: white; }
+.cell.near { background: var(--near); border-color: var(--near); color: white; }
+.cell.miss { background: var(--miss); border-color: var(--miss); color: white; }
+
+@keyframes shake {
+  0%,100% { transform: translateX(0); }
+  20%     { transform: translateX(-7px); }
+  40%     { transform: translateX(7px); }
+  60%     { transform: translateX(-4px); }
+  80%     { transform: translateX(4px); }
+}
+.shake { animation: shake 0.38s ease; }
+
+/* ── Clue carousel ── */
+.clue-wrap { max-width: 460px; width: 100%; margin: 4px 0 12px; }
+.clue-nav {
+  display: flex; align-items: center; justify-content: center;
+  gap: 12px; margin-bottom: 8px;
+}
+.nav-btn {
+  width: 34px; height: 34px; border-radius: 50%; border: 2px solid #d1d5db;
+  background: white; font-size: 0.9rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: border-color 0.15s; user-select: none;
+}
+.nav-btn:not([disabled]):hover { border-color: #9ca3af; }
+.nav-btn[disabled] { opacity: 0.3; cursor: default; }
+.dots { display: flex; gap: 6px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #e5e7eb; transition: background 0.2s; }
+.dot.shown  { background: #9ca3af; }
+.dot.active { background: var(--text); transform: scale(1.2); }
+.clue-box {
+  background: var(--card); border: 1px solid #e5e7eb; border-radius: 12px;
+  padding: 16px 18px; line-height: 1.65; font-size: 0.93rem;
+  text-align: center; min-height: 80px;
+  display: flex; align-items: center; justify-content: center;
+}
+.clue-label {
+  text-align: center; font-size: 0.68rem; color: var(--muted);
+  font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; margin-top: 6px;
+}
+
+/* ── Keyboard ── */
+.keyboard { display: flex; flex-direction: column; gap: 8px; align-items: center; margin-bottom: 16px; }
+.key-row  { display: flex; gap: 8px; }
+.key {
+  width: 56px; height: 54px; border-radius: 8px; border: none;
+  background: #d1d5db; color: var(--text); font-size: 1.2rem; font-weight: 700;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: filter 0.1s, transform 0.08s; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.key:active { filter: brightness(0.84); transform: scale(0.95); }
+.key.del { background: #9ca3af; color: white; font-size: 1rem; }
+.key.go  { background: var(--hit); color: white; font-size: 1.1rem; }
+
+/* ── Cards (name / done / final) ── */
+.card {
+  background: white; border-radius: 16px; padding: 28px 28px; width: 100%; margin-top: 20px;
+}
+.card-title { font-size: 1.5rem; font-weight: 900; letter-spacing: 0.04em; text-align: center; margin-bottom: 4px; }
+.card-sub   { text-align: center; color: var(--muted); font-size: 0.82rem; margin-bottom: 20px; }
+
+/* ── Name entry ── */
+.name-input {
+  width: 100%; padding: 12px 16px; border: 2px solid var(--border); border-radius: 8px;
+  font-size: 1.05rem; outline: none; font-family: inherit; margin-bottom: 10px;
+}
+.name-input:focus { border-color: var(--blue); }
+.name-error { color: var(--miss); font-size: 0.78rem; min-height: 1.1em; margin-bottom: 8px; text-align: center; }
+.share-hint { font-size: 0.72rem; color: var(--muted); text-align: center; margin-top: 14px; word-break: break-all; }
+
+/* ── Buttons ── */
+.btn {
+  background: var(--hit); color: white; border: none; border-radius: 8px;
+  padding: 12px 28px; font-size: 0.95rem; font-weight: 700; cursor: pointer;
+  letter-spacing: 0.03em; width: 100%;
+}
+.btn:hover:not(:disabled) { filter: brightness(0.9); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-blue { background: var(--blue); }
+
+/* ── Leaderboard (final) ── */
+.stand-row {
+  display: flex; align-items: center; padding: 9px 4px;
+  border-bottom: 1px solid #f3f4f6; gap: 10px;
+}
+.stand-row:last-child { border-bottom: none; }
+.stand-rank { font-size: 1rem; min-width: 28px; }
+.stand-name { flex: 1; font-weight: 600; font-size: 0.9rem; }
+.stand-pts  { font-weight: 800; color: var(--hit); }
+.stand-me   { background: #eff6ff; border-radius: 6px; padding: 1px 6px; }
+
+/* ── Toast ── */
+.save-toast {
+  position: fixed; bottom: 24px; left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  background: #1f2937; color: white;
+  padding: 10px 20px; border-radius: 24px;
+  font-size: 0.85rem; font-weight: 600;
+  opacity: 0; transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none; z-index: 999; white-space: nowrap;
+}
+.save-toast.vis { opacity: 1; transform: translateX(-50%) translateY(0); }
+.save-toast.saving  { background: #374151; }
+.save-toast.success { background: #15803d; }
+.save-toast.error   { background: #b91c1c; }
+
+@media (max-width: 400px) {
+  .cell { width: 52px; height: 52px; font-size: 1.5rem; }
+  .key  { width: 48px; height: 46px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     NAME ENTRY
+══════════════════════════════════════════ -->
+<div id="scName" class="screen on">
+  <div class="card">
+    <div class="card-title">🎮 Mitspielen</div>
+    <div class="card-sub">Past Puzzle — Turniermodus</div>
+    <input class="name-input" id="nameIn" type="text" placeholder="Dein Name …" maxlength="24" autocomplete="off">
+    <div class="name-error" id="nameErr"></div>
+    <button class="btn btn-blue" id="btnJoin">▶ Spiel beitreten</button>
+    <div class="share-hint" id="shareHint"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     GAME
+══════════════════════════════════════════ -->
+<div id="scGame" class="screen">
+  <div class="topbar">
+    <h1>Past Puzzle</h1>
+    <span class="player-tag" id="pTag"></span>
+  </div>
+  <div class="sub-info" id="subInfo"></div>
+  <div class="legend">
+    <span><span class="pip" style="background:var(--hit)"></span> Richtige Stelle</span>
+    <span><span class="pip" style="background:var(--near)"></span> Falsche Stelle</span>
+    <span><span class="pip" style="background:var(--miss)"></span> Nicht enthalten</span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="clue-wrap">
+    <div class="clue-nav">
+      <button class="nav-btn" id="btnPrev" disabled title="Vorheriger Hinweis">◄</button>
+      <div class="dots" id="dots"></div>
+      <button class="nav-btn" id="btnNext" disabled title="Nächster Hinweis">►</button>
+    </div>
+    <div class="clue-box"   id="clueText"></div>
+    <div class="clue-label" id="clueLabel"></div>
+  </div>
+  <div class="keyboard">
+    <div class="key-row">
+      <button class="key" data-k="1">1</button><button class="key" data-k="2">2</button>
+      <button class="key" data-k="3">3</button><button class="key" data-k="4">4</button>
+      <button class="key" data-k="5">5</button>
+    </div>
+    <div class="key-row">
+      <button class="key" data-k="6">6</button><button class="key" data-k="7">7</button>
+      <button class="key" data-k="8">8</button><button class="key" data-k="9">9</button>
+      <button class="key" data-k="0">0</button>
+    </div>
+    <div class="key-row">
+      <button class="key del" data-k="Backspace">⌫</button>
+      <button class="key go"  data-k="Enter">✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     DONE / WAITING
+══════════════════════════════════════════ -->
+<div id="scDone" class="screen">
+  <div class="card" id="doneCard"></div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     FINAL LEADERBOARD
+══════════════════════════════════════════ -->
+<div id="scFinal" class="screen">
+  <div class="card" id="finalCard"></div>
+</div>
+
+<div class="save-toast" id="savToast"></div>
+
+<script src="/puzzles.js"></script>
+<script>
+// ════════════════════════════════════════════
+//  GAME CONSTANTS
+// ════════════════════════════════════════════
+const ROWS   = 4;
+const DIGITS = 4;
+
+// ════════════════════════════════════════════
+//  SESSION STATE
+// ════════════════════════════════════════════
+let myName           = localStorage.getItem('pp_turnier_name') || '';
+let currentPuzzleIdx = -1;
+let puzzleOrder      = null;
+let playerState      = 'noname'; // noname | playing | done | final
+let puzzle, row, input, revealed, viewing, turnDone;
+
+// ════════════════════════════════════════════
+//  SCREEN MANAGEMENT
+// ════════════════════════════════════════════
+let _curScreen = 'scName';
+function showScreen(id) {
+  if (_curScreen === id) return;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  _curScreen = id;
+  window.scrollTo(0, 0);
+}
+
+// ════════════════════════════════════════════
+//  TOAST — hardened save feedback
+// ════════════════════════════════════════════
+let _toastT;
+function showToast(msg, type, ms) {
+  const el = document.getElementById('savToast');
+  clearTimeout(_toastT);
+  el.textContent = msg;
+  el.className   = `save-toast ${type} vis`;
+  const dur = ms ?? (type === 'saving' ? 60000 : 2400);
+  _toastT = setTimeout(() => el.classList.remove('vis'), dur);
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ════════════════════════════════════════════
+//  SERVER API  (3-attempt retry + toast)
+// ════════════════════════════════════════════
+async function fetchState() {
+  const r = await fetch('/api/state');
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+async function sendResult(name, puzzleIdx, correct, attempts) {
+  showToast('⏳ Ergebnis wird übermittelt…', 'saving');
+  for (let n = 1; n <= 3; n++) {
+    if (n > 1) {
+      showToast(`⟳ Versuch ${n}/3 …`, 'saving');
+      await sleep(400 * n);
+    }
+    try {
+      const r = await fetch('/api/submit', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ name, puzzleIdx, correct, attempts })
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      showToast('✓ Ergebnis gespeichert', 'success');
+      return await r.json();
+    } catch(e) {
+      if (n >= 3) {
+        showToast('⚠ Fehler — Seite neu laden!', 'error', 7000);
+        throw e;
+      }
+    }
+  }
+}
+
+// ════════════════════════════════════════════
+//  POLLING — sync with server every 3 s
+// ════════════════════════════════════════════
+async function poll() {
+  try {
+    const s = await fetchState();
+
+    if (playerState === 'noname') return; // waiting for name entry
+
+    if (s.phase === 'final') {
+      playerState = 'final';
+      renderFinal(s.results);
+      showScreen('scFinal');
+      return;
+    }
+
+    if (playerState === 'done') {
+      if (s.puzzleIdx !== currentPuzzleIdx) {
+        puzzleOrder = s.puzzleOrder || puzzleOrder || [...Array(PUZZLES.length).keys()];
+        const actual = puzzleOrder[s.puzzleIdx];
+        const myRes = s.results.find(r => r.name === myName && r.puzzleIdx === s.puzzleIdx);
+        currentPuzzleIdx = s.puzzleIdx;
+        if (myRes) {
+          renderDone(myRes.correct, myRes.attempts, PUZZLES[actual].year);
+        } else {
+          playerState = 'playing';
+          initGame(s.puzzleIdx, actual);
+          showScreen('scGame');
+        }
+      }
+      return;
+    }
+
+    if (playerState === 'playing') {
+      // Handle page-refresh case: already submitted but showing game
+      const myRes = s.results.find(r => r.name === myName && r.puzzleIdx === currentPuzzleIdx);
+      if (myRes) {
+        playerState = 'done';
+        renderDone(myRes.correct, myRes.attempts, puzzle.year);
+        showScreen('scDone');
+      }
+    }
+  } catch(e) {
+    // Network error — silent until next poll
+  }
+}
+setInterval(poll, 3000);
+
+// ════════════════════════════════════════════
+//  BOOT — auto-join if name in localStorage
+// ════════════════════════════════════════════
+document.getElementById('shareHint').textContent = `Teile diesen Link: ${location.href}`;
+
+(async () => {
+  if (!myName) { showScreen('scName'); return; }
+  document.getElementById('nameIn').value = myName;
+  try {
+    const s = await fetchState();
+    await applyServerState(s);
+  } catch(e) {
+    showScreen('scName'); // server unreachable — let player retry
+  }
+})();
+
+async function applyServerState(s) {
+  puzzleOrder = s.puzzleOrder || [...Array(PUZZLES.length).keys()];
+  if (s.phase === 'final') {
+    playerState = 'final';
+    renderFinal(s.results);
+    showScreen('scFinal');
+    return;
+  }
+  const actual = puzzleOrder[s.puzzleIdx];
+  const myRes  = s.results.find(r => r.name === myName && r.puzzleIdx === s.puzzleIdx);
+  currentPuzzleIdx = s.puzzleIdx;
+  if (myRes) {
+    playerState = 'done';
+    renderDone(myRes.correct, myRes.attempts, PUZZLES[actual].year);
+    showScreen('scDone');
+  } else {
+    playerState = 'playing';
+    initGame(s.puzzleIdx, actual);
+    showScreen('scGame');
+  }
+}
+
+// ════════════════════════════════════════════
+//  NAME ENTRY
+// ════════════════════════════════════════════
+async function joinGame() {
+  const name  = document.getElementById('nameIn').value.trim();
+  const errEl = document.getElementById('nameErr');
+  if (!name) { errEl.textContent = 'Bitte einen Namen eingeben.'; return; }
+  errEl.textContent = '';
+  const btn = document.getElementById('btnJoin');
+  btn.disabled = true;
+  try {
+    const s = await fetchState();
+    myName = name;
+    localStorage.setItem('pp_turnier_name', name);
+    await applyServerState(s);
+  } catch(e) {
+    errEl.textContent = 'Server nicht erreichbar — bitte Seite neu laden.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+document.getElementById('btnJoin').addEventListener('click', joinGame);
+document.getElementById('nameIn').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); joinGame(); }
+});
+
+// ════════════════════════════════════════════
+//  GAME INIT
+// ════════════════════════════════════════════
+function initGame(roundIdx, actualIdx) {
+  puzzle   = PUZZLES[actualIdx];
+  row      = 0;
+  input    = [];
+  revealed = 1;
+  viewing  = 0;
+  turnDone = false;
+
+  document.getElementById('pTag').textContent   = `👤 ${myName}`;
+  document.getElementById('subInfo').textContent = `Runde ${roundIdx + 1} von ${PUZZLES.length}`;
+
+  buildGrid();
+  renderClue();
+}
+
+function buildGrid() {
+  const g = document.getElementById('grid');
+  g.innerHTML = '';
+  for (let r = 0; r < ROWS; r++) {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'row';
+    for (let c = 0; c < DIGITS; c++) {
+      const cell = document.createElement('div');
+      cell.id        = `c-${r}-${c}`;
+      cell.className = 'cell' + (r === 0 ? ' cur' : '');
+      rowEl.appendChild(cell);
+    }
+    g.appendChild(rowEl);
+  }
+}
+
+function paintInput() {
+  for (let c = 0; c < DIGITS; c++) {
+    const cell = document.getElementById(`c-${row}-${c}`);
+    if (!cell) return;
+    cell.textContent = input[c] ?? '';
+    cell.className   = 'cell cur' + (input[c] !== undefined ? ' has' : '');
+  }
+}
+
+// ── Clue carousel ──
+function renderClue() {
+  const hints = puzzle.hints;
+  document.getElementById('clueText').textContent  = hints[viewing] ?? '';
+  document.getElementById('clueLabel').textContent =
+    `Hinweis ${viewing + 1} · ${revealed} von ${hints.length} freigeschaltet`;
+
+  const dotsEl = document.getElementById('dots');
+  dotsEl.innerHTML = '';
+  for (let i = 0; i < hints.length; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' +
+      (i < revealed  ? ' shown'  : '') +
+      (i === viewing ? ' active' : '');
+    dotsEl.appendChild(d);
+  }
+  document.getElementById('btnPrev').disabled = viewing === 0;
+  document.getElementById('btnNext').disabled = viewing >= revealed - 1;
+}
+
+document.getElementById('btnPrev').addEventListener('click', () => {
+  if (viewing > 0) { viewing--; renderClue(); }
+});
+document.getElementById('btnNext').addEventListener('click', () => {
+  if (viewing < revealed - 1) { viewing++; renderClue(); }
+});
+
+// ── Wordle scoring ──
+function scoreGuess(guessStr, targetStr) {
+  const result = Array(DIGITS).fill('miss');
+  const pool   = targetStr.split('');
+  for (let i = 0; i < DIGITS; i++) {
+    if (guessStr[i] === pool[i]) { result[i] = 'hit'; pool[i] = null; }
+  }
+  for (let i = 0; i < DIGITS; i++) {
+    if (result[i] === 'hit') continue;
+    const idx = pool.indexOf(guessStr[i]);
+    if (idx !== -1) { result[i] = 'near'; pool[idx] = null; }
+  }
+  return result;
+}
+
+function calcPts(correct, attempts) { return correct ? Math.max(1, 5 - attempts) : 0; }
+
+// ── Cell flip animation ──
+function revealCell(r, c, cls, delay) {
+  setTimeout(() => {
+    const cell = document.getElementById(`c-${r}-${c}`);
+    cell.style.transition = 'transform 0.175s ease-in';
+    cell.style.transform  = 'scaleY(0)';
+    setTimeout(() => {
+      cell.className        = `cell ${cls}`;
+      cell.style.transition = 'transform 0.175s ease-out';
+      cell.style.transform  = 'scaleY(1)';
+      setTimeout(() => { cell.style.transition = ''; cell.style.transform = ''; }, 175);
+    }, 175);
+  }, delay);
+}
+
+// ── Submit guess ──
+function submit() {
+  if (input.length !== DIGITS || turnDone) return;
+
+  const guessYear = parseInt(input.join(''));
+  if (guessYear > new Date().getFullYear()) {
+    const rowEl = document.querySelector(`#grid .row:nth-child(${row + 1})`);
+    if (rowEl) {
+      rowEl.classList.add('shake');
+      rowEl.addEventListener('animationend', () => rowEl.classList.remove('shake'), { once: true });
+    }
+    const lbl = document.getElementById('clueLabel');
+    const saved = lbl.textContent;
+    lbl.textContent = '⚠ Keine Zukunftsjahre!';
+    lbl.style.color = 'var(--miss)';
+    setTimeout(() => { lbl.textContent = saved; lbl.style.color = ''; }, 1500);
+    return;
+  }
+
+  const guessStr  = input.join('');
+  const targetStr = String(puzzle.year).padStart(4, '0');
+  const result    = scoreGuess(guessStr, targetStr);
+  const won       = result.every(r => r === 'hit');
+  const rowIdx    = row;
+
+  result.forEach((cls, c) => revealCell(rowIdx, c, cls, c * 90));
+  row++;
+  input = [];
+
+  const delay = DIGITS * 90 + 420;
+
+  if (won || row >= ROWS) {
+    turnDone = true;
+    setTimeout(() => endTurn(won, row), delay);
+    return;
+  }
+
+  setTimeout(() => {
+    if (revealed < puzzle.hints.length) { revealed++; viewing = revealed - 1; renderClue(); }
+    for (let c = 0; c < DIGITS; c++) {
+      const cell = document.getElementById(`c-${row}-${c}`);
+      if (cell) cell.className = 'cell cur';
+    }
+  }, delay);
+}
+
+// ── End of turn → submit to server ──
+async function endTurn(won, attempts) {
+  playerState = 'done';
+  renderDone(won, attempts, puzzle.year);
+  showScreen('scDone');
+  try {
+    await sendResult(myName, currentPuzzleIdx, won, attempts);
+  } catch(e) {
+    // Toast already shows error; player stays on done screen
+  }
+}
+
+// ── Done screen ──
+function renderDone(won, attempts, year) {
+  const pts   = calcPts(won, attempts);
+  const icon  = won ? '✓' : '✗';
+  const color = won ? 'var(--hit)' : 'var(--miss)';
+  document.getElementById('doneCard').innerHTML = `
+    <div style="font-size:3.2rem;text-align:center;color:${color};margin-bottom:4px">${icon}</div>
+    <div style="font-size:2.8rem;font-weight:900;text-align:center;color:var(--hit);line-height:1.1">${year}</div>
+    <div style="font-size:1rem;font-weight:700;text-align:center;color:var(--hit);margin:6px 0 2px">
+      ${pts > 0 ? `+${pts} Punkt${pts !== 1 ? 'e' : ''}` : '0 Punkte'}
+    </div>
+    <div style="font-size:0.8rem;text-align:center;color:var(--muted);margin-bottom:20px">
+      ${won ? `Gelöst in ${attempts} Versuch${attempts !== 1 ? 'en' : ''}` : 'Leider nicht getroffen'}
+    </div>
+    <div style="background:#f9fafb;border-radius:8px;padding:14px;text-align:center;font-size:0.85rem;color:var(--muted)">
+      ⏳ Warte auf die anderen Spieler — nächste Runde startet automatisch
+    </div>
+  `;
+}
+
+// ── Final leaderboard ──
+function renderFinal(results) {
+  const players = {};
+  for (const r of results) {
+    if (!players[r.name]) players[r.name] = { name: r.name, pts: 0, correct: 0 };
+    players[r.name].pts    += calcPts(r.correct, r.attempts);
+    players[r.name].correct += r.correct ? 1 : 0;
+  }
+  const sorted = Object.values(players).sort((a, b) => b.pts - a.pts || b.correct - a.correct);
+  const medals = ['🥇', '🥈', '🥉'];
+  const rows   = sorted.map((p, i) => `
+    <div class="stand-row ${p.name === myName ? 'stand-me' : ''}">
+      <span class="stand-rank">${medals[i] ?? (i + 1) + '.'}</span>
+      <span class="stand-name">${esc(p.name)}</span>
+      <span class="stand-pts">${p.pts} Pkt</span>
+    </div>`).join('');
+
+  document.getElementById('finalCard').innerHTML = `
+    <div class="card-title">🏆 Endstand</div>
+    <div class="card-sub" style="margin-bottom:16px">Spiel beendet — Vollständige Auswertung beim Host</div>
+    ${rows || '<div style="color:var(--muted);text-align:center;padding:16px">Keine Ergebnisse</div>'}
+  `;
+}
+
+// ════════════════════════════════════════════
+//  KEYBOARD INPUT
+// ════════════════════════════════════════════
+function handleKey(k) {
+  if (_curScreen !== 'scGame' || turnDone) return;
+  if (k === 'Backspace') { if (input.length > 0) { input.pop(); paintInput(); } return; }
+  if (k === 'Enter')     { submit(); return; }
+  if (/^[0-9]$/.test(k) && input.length < DIGITS) { input.push(k); paintInput(); }
+}
+document.addEventListener('keydown', e => {
+  if (_curScreen !== 'scGame') return;
+  if (!['Tab', 'F5', 'F12'].includes(e.key)) e.preventDefault();
+  handleKey(e.key);
+});
+document.querySelectorAll('.key').forEach(b =>
+  b.addEventListener('click', () => handleKey(b.dataset.k))
+);
+
+// ── HTML escape helper ──
+function esc(s) {
+  return String(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+</script>
+</body>
+</html>
