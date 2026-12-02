@@ -5,7 +5,14 @@ const path = require('path');
 const os   = require('os');
 
 const PORT = Number(process.env.PORT) || 3000;
-const DATA = path.join(__dirname, 'game-data.json');
+
+// Use a writable directory for state — /app is read-only in many container setups
+function resolveDataPath() {
+  const local = path.join(__dirname, 'game-data.json');
+  try { fs.accessSync(__dirname, fs.constants.W_OK); return local; }
+  catch { return path.join(os.tmpdir(), 'game-data.json'); }
+}
+const DATA = resolveDataPath();
 const { PUZZLES } = require('./puzzles.js');
 const N = PUZZLES.length;
 
@@ -84,6 +91,7 @@ http.createServer((req, res) => {
       }
   console.log(`╠══════════════════════════════════════════════╣`);
   console.log(`║   ${N} Rätsel geladen. Strg+C zum Beenden.      ║`);
+  console.log(`║   Spielstand: ${DATA.slice(-40).padEnd(31)} ║`);
   console.log('╚══════════════════════════════════════════════╝\n');
 });
 
