@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Past Puzzle — Guess the Year</title>
+<title>Past Puzzle — Errate das Jahr</title>
 <style>
 :root {
   --hit:    #538d4e;   /* ■ correct digit, correct position */
@@ -295,18 +295,18 @@ h1 {
 </header>
 
 <div class="legend">
-  <span><span class="pip" style="background:var(--hit)"></span> right digit &amp; position</span>
-  <span><span class="pip" style="background:var(--near)"></span> right digit, wrong position</span>
-  <span><span class="pip" style="background:var(--miss)"></span> not in year</span>
+  <span><span class="pip" style="background:var(--hit)"></span> Richtige Stelle</span>
+  <span><span class="pip" style="background:var(--near)"></span> Falsche Stelle</span>
+  <span><span class="pip" style="background:var(--miss)"></span> Nicht enthalten</span>
 </div>
 
 <div class="grid" id="grid"></div>
 
 <div class="clue-wrap">
   <div class="clue-nav">
-    <button class="nav-btn" id="btnPrev" disabled title="Previous clue">◄</button>
+    <button class="nav-btn" id="btnPrev" disabled title="Vorheriger Hinweis">◄</button>
     <div class="dots" id="dots"></div>
-    <button class="nav-btn" id="btnNext" disabled title="Next clue">►</button>
+    <button class="nav-btn" id="btnNext" disabled title="Nächster Hinweis">►</button>
   </div>
   <div class="clue-box"   id="clueText"></div>
   <div class="clue-label" id="clueLabel"></div>
@@ -339,7 +339,7 @@ h1 {
     <div class="r-year"  id="rYear"></div>
     <div class="r-sub"   id="rSub"></div>
     <div class="r-clues" id="rClues"></div>
-    <button class="btn"  id="btnAnother">▶ Play Another</button>
+    <button class="btn"  id="btnAnother">▶ Nächstes Rätsel</button>
   </div>
 </div>
 
@@ -471,7 +471,7 @@ function loadPuzzle(idx) {
   revealed = 1;
   viewing  = 0;
   over     = false;
-  document.getElementById('pnum').textContent = `Puzzle ${idx + 1} of ${PUZZLES.length}`;
+  document.getElementById('pnum').textContent = `Rätsel ${idx + 1} von ${PUZZLES.length}`;
   buildGrid();
   renderClue();
 }
@@ -512,7 +512,7 @@ function renderClue() {
   const hints = puzzle.hints;
   document.getElementById('clueText').textContent  = hints[viewing] ?? '';
   document.getElementById('clueLabel').textContent =
-    `Clue ${viewing + 1} · ${revealed} of ${hints.length} unlocked`;
+    `Hinweis ${viewing + 1} · ${revealed} von ${hints.length} freigeschaltet`;
 
   const dotsEl = document.getElementById('dots');
   dotsEl.innerHTML = '';
@@ -594,7 +594,7 @@ function submit() {
     }
     const lbl = document.getElementById('clueLabel');
     const saved = lbl.textContent;
-    lbl.textContent = '⚠ No future years!';
+    lbl.textContent = '⚠ Keine Zukunftsjahre!';
     lbl.style.color = 'var(--miss)';
     setTimeout(() => { lbl.textContent = saved; lbl.style.color = ''; }, 1500);
     return;
@@ -639,16 +639,16 @@ function submit() {
 
 // ── Result overlay ──
 function showResult(won, guesses) {
-  const titles = ['🏆 Perfect!', '⭐ Brilliant!', '✓ Well done!', '✓ Got it!'];
-  document.getElementById('rTitle').textContent = won ? titles[(guesses ?? 1) - 1] : 'Not this time!';
+  const titles = ['🏆 Perfekt!', '⭐ Ausgezeichnet!', '✓ Gut gemacht!', '✓ Geschafft!'];
+  document.getElementById('rTitle').textContent = won ? titles[(guesses ?? 1) - 1] : 'Nicht diesmal!';
   document.getElementById('rYear').textContent  = puzzle.year;
   document.getElementById('rSub').textContent   = won
-    ? `Solved in ${guesses} guess${guesses !== 1 ? 'es' : ''} · ${revealed} clue${revealed !== 1 ? 's' : ''} used`
-    : 'Better luck next time! All 4 clues:';
+    ? `Gelöst in ${guesses} Versuch${guesses !== 1 ? 'en' : ''} · ${revealed} Hinweis${revealed !== 1 ? 'e' : ''} genutzt`
+    : 'Beim nächsten Mal! Alle 4 Hinweise:';
 
   const cluesEl = document.getElementById('rClues');
   cluesEl.innerHTML = puzzle.hints.map((h, i) =>
-    `<div class="r-clue"><span class="r-clue-num">Clue ${i + 1}</span>${h}</div>`
+    `<div class="r-clue"><span class="r-clue-num">Hinweis ${i + 1}</span>${h}</div>`
   ).join('');
 
   document.getElementById('overlay').classList.add('open');
