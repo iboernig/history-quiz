@@ -9,7 +9,7 @@ Ein Host-Bildschirm (Laptop/Beamer) zeigt die Live-Ergebnisse.
 ## Voraussetzungen
 
 - **Node.js** muss installiert sein: https://nodejs.org  
-  (einmal installieren, danach immer nutzbar)
+  (einmal installieren, danach immer nutzbar — oder ohne Node.js als Container starten, siehe unten)
 - Alle Spieler müssen sich im **gleichen WLAN** befinden wie der Server-Rechner.
 
 ---
@@ -22,6 +22,7 @@ Ein Host-Bildschirm (Laptop/Beamer) zeigt die Live-Ergebnisse.
    puzzles.js                    ← Rätseldaten (9 Rätsel)
    past-puzzle-turnier.html      ← Spieler-Seite
    past-puzzle-turnier-host.html ← Host-Übersicht
+   Containerfile                 ← Container-Build (optional)
 ```
 
 > **Puzzle-Daten ändern:** Öffne `puzzles.js` in einem Texteditor und passe `year` und `hints` an.
@@ -60,6 +61,35 @@ Du siehst dann eine Ausgabe wie:
 5. Die **Host-URL** (`.../host`) auf deinem Laptop oder Beamer öffnen.
 
 > Server läuft solange das Terminal offen ist. Mit **Strg+C** beenden.
+
+---
+
+## Server als Container starten (optional)
+
+Statt Node.js zu installieren, kannst du den Server auch als Container starten. Basis ist das Node.js-Basis-Image der **Red Hat Hardened Images** (`registry.access.redhat.com/hi/nodejs` — anonymes Pullen ohne Login):
+
+```
+podman build --format docker -t past-puzzle .
+podman run -d --name past-puzzle --init -p 3000:3000 past-puzzle
+```
+
+- Spieler- und Host-URLs wie oben (`http://<IP>:3000` bzw. `http://<IP>:3000/host`)
+- `--format docker` bewahrt den Healthcheck im Image, `--init` sorgt für sauberes Stoppen
+- Stoppen: `podman stop past-puzzle` — später mit `podman start past-puzzle` weitermachen
+- Mit Docker funktioniert das Grundkommando analog (`docker build -t past-puzzle .`, `docker run -d --init …`)
+
+**Spielstand dauerhaft sichern:** Im Container überlebt `game-data.json` Stop/Start — beim **Entfernen** (`podman rm`) geht er verloren. Wer ihn über Container-Wechsel hinweg behalten will, bindet die Datei ein:
+
+```
+touch game-data.json
+podman run -d --name past-puzzle --init -p 3000:3000 \
+  --userns=keep-id:uid=65532,gid=65532 \
+  -v "$PWD/game-data.json:/app/game-data.json:Z" past-puzzle
+```
+
+> `--userns=keep-id:uid=65532,gid=65532` gehört zu Podman: der Server läuft im Container als Nicht-Root-User 65532, und so darf er die eingebundene Datei schreiben. Ohne die Option (z. B. unter Docker) stattdessen die Datei für den Container-User schreibbar machen: `sudo chown 65532 game-data.json`.
+
+> Die Container-Kommandos sind für Linux/macOS geschrieben (getestet mit rootless Podman auf Fedora). Unter Windows am besten in WSL ausführen.
 
 ---
 
@@ -135,7 +165,7 @@ Du kannst das komplette Turnier auf einem einzigen Rechner ausprobieren:
 | Problem | Lösung |
 |---------|--------|
 | Spieler können die Seite nicht öffnen | Beide im gleichen WLAN? Firewall auf dem Server-Rechner prüfen. Windows: bei der Firewall-Abfrage „Privates Netzwerk zulassen" bestätigen. |
-| `node: command not found` | Node.js installieren: https://nodejs.org |
+| `node: command not found` | Node.js installieren: https://nodejs.org — oder die Container-Variante nutzen (s. o.) |
 | `Error: Cannot find module './puzzles.js'` | Terminal-Verzeichnis prüfen — `cd` in den Ordner mit `server.js` |
 | Ergebnis wird nicht gespeichert (Toast „Fehler") | Server noch aktiv? Terminal prüfen. Seite neu laden. |
 | Spieler sieht noch altes Rätsel nach „Nächste Runde" | Automatische Aktualisierung alle 3 Sekunden — kurz warten. |

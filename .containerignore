@@ -1,0 +1,9 @@
+# Keep the build context minimal — the image only needs the four app files.
+.git
+.gitignore
+.containerignore
+Containerfile
+LICENSE
+README.md
+game-data.json
+past-puzzle.html
