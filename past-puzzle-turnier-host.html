@@ -366,7 +366,7 @@ function render(s) {
   let head = '<thead><tr><th></th><th style="text-align:left">Spieler</th>';
   for (let i = 0; i < colCount; i++) {
     const isCur = i === puzzleIdx && phase !== 'final';
-    head += `<th class="${isCur ? 'cur-col' : ''}">${PUZZLES[pOrder[i]].year}</th>`;
+    head += `<th class="${isCur ? 'cur-col' : ''}">Frage ${i + 1}</th>`;
   }
   head += '<th class="pts-total-cell" style="color:#fbbf24">Gesamt</th></tr></thead>';
 
